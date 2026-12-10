@@ -1,4 +1,7 @@
+--------------------------------------------------------------------------------
+--Persona 1
 --Diseño, funcionamiento operativo y optimización
+--------------------------------------------------------------------------------
 /*Corresponde aproximadamente a las diapositivas:
 
 Modelo relacional
@@ -18,7 +21,7 @@ SELECT 'TRANSPORTE' AS TABLA, COUNT(*) AS TOTAL FROM TRANSPORTE;
 SELECT 'PAQUETE' AS TABLA, COUNT(*) AS TOTAL FROM PAQUETE;
 SELECT 'RESERVA' AS TABLA, COUNT(*) AS TOTAL FROM RESERVA;
 SELECT 'PAGO' AS TABLA, COUNT(*) AS TOTAL FROM PAGO;
-
+--01
 SELECT
     r.id_reserva,
     c.nombre || ' ' || c.apellido1 AS cliente,
@@ -35,7 +38,7 @@ INNER JOIN empleado e
 INNER JOIN paquete p
     ON r.id_paquete = p.id_paquete
 FETCH FIRST 10 ROWS ONLY;
-
+--02
 SELECT
     d.pais,
     d.ciudad,
@@ -47,14 +50,14 @@ INNER JOIN destino d
     ON p.id_destino = d.id_destino
 GROUP BY d.pais, d.ciudad
 ORDER BY total_reservas DESC;
-
+--03
 SELECT
     moneda,
     COUNT(*) cantidad_pagos,
     SUM(monto) total_recaudado
 FROM pago
 GROUP BY moneda;
-
+--04
 SELECT
     id_reserva,
     cantidad_personas,
@@ -66,6 +69,7 @@ SELECT *
 FROM MV_VENTAS_DESTINO_MES
 FETCH FIRST 10 ROWS ONLY;
 
+--05
 -- Contrastar vs Vista materializada
 --Materialized
 EXPLAIN PLAN SET STATEMENT_ID = 'PRUEBA_MV' FOR
@@ -78,7 +82,7 @@ SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY('PLAN_TABLE','PRUEBA_MV'));
 --Query normal
 
 EXPLAIN PLAN SET STATEMENT_ID = 'PRUEBA_XPLAN3' FOR  
-    
+
 SELECT
     d.pais,
     d.ciudad,
@@ -112,6 +116,7 @@ Pruebas
 Monitoreo
 */
 --------------------------------------------------------------------------------
+--01
 SELECT
     username,
     account_status,
@@ -123,8 +128,7 @@ WHERE username IN
     'SUPERVISOR',
     'AGENTE_VIAJES'
 );
-
-
+--02
 SELECT
     grantee,
     granted_role
@@ -135,7 +139,7 @@ WHERE grantee IN
     'SUPERVISOR',
     'AGENTE_VIAJES'
 );
-
+--03
 SELECT
     TO_CHAR(event_timestamp,'DD/MM/YYYY HH24:MI:SS') fecha,
     dbusername,
@@ -146,9 +150,7 @@ WHERE unified_audit_policies LIKE '%POL_AT%'
 ORDER BY event_timestamp DESC
 FETCH FIRST 20 ROWS ONLY;
 
-/*
-Esta consulta demuestra que la auditoría registra acciones reales realizadas por los usuarios.
-*/
+--04
 SELECT
     tablespace_name,
     status,
@@ -157,20 +159,21 @@ SELECT
 FROM user_tablespaces
 WHERE tablespace_name = 'DATA';
 
-
+--05
 SELECT
     USER usuario,
     SYS_CONTEXT('USERENV','NETWORK_PROTOCOL') protocolo,
     SYS_CONTEXT('USERENV','AUTHENTICATION_METHOD') autenticacion
 FROM dual;
 
+--06
 SELECT
     table_name,
     num_rows
 FROM user_tables
 ORDER BY num_rows DESC;
 
---
+--07
 SELECT
     c.nombre || ' ' || c.apellido1 AS cliente,
     e.nombre || ' ' || e.apellido1 AS agente,
@@ -190,7 +193,6 @@ INNER JOIN pago pa
     ON pa.id_reserva = r.id_reserva
 ORDER BY r.id_reserva DESC
 FETCH FIRST 1 ROW ONLY;
-
 
 
 
@@ -392,3 +394,37 @@ VALUES (
     'TARJETA',
     'COMPLETADO'
 );
+
+SELECT *
+FROM MV_VENTAS_DESTINO_MES
+FETCH FIRST 10 ROWS ONLY;
+
+BEGIN
+    DBMS_MVIEW.REFRESH(
+        'MV_VENTAS_DESTINO_MES',
+        'C'
+    );
+END;
+/
+
+SELECT *
+FROM MV_VENTAS_DESTINO_MES
+FETCH FIRST 10 ROWS ONLY;
+
+SELECT
+    d.pais,
+    d.ciudad,
+    TO_CHAR(r.fecha_reserva,'YYYY-MM') AS periodo,
+    COUNT(*) AS total_reservas,
+    SUM(r.cantidad_personas) AS personas,
+    SUM(r.total_pagar) AS ventas
+FROM reserva r
+   INNER JOIN paquete p
+    ON r.id_paquete = p.id_paquete
+INNER JOIN destino d
+    ON p.id_destino = d.id_destino
+GROUP BY
+   d.pais,
+   d.ciudad,
+TO_CHAR(r.fecha_reserva,'YYYY-MM')
+ORDER BY ventas DESC;
