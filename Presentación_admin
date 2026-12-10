@@ -1,0 +1,394 @@
+--Diseño, funcionamiento operativo y optimización
+/*Corresponde aproximadamente a las diapositivas:
+
+Modelo relacional
+Reglas de negocio
+Índices
+Vistas materializadas
+Triggers
+*/
+SELECT 'ROL' AS TABLA, COUNT(*) AS TOTAL FROM ROL;
+SELECT 'TELEFONO' AS TABLA, COUNT(*) AS TOTAL FROM TELEFONO;
+SELECT 'DESTINO' AS TABLA, COUNT(*) AS TOTAL FROM DESTINO;
+SELECT 'SEGURO' AS TABLA, COUNT(*) AS TOTAL FROM SEGURO;
+SELECT 'CLIENTE' AS TABLA, COUNT(*) AS TOTAL FROM CLIENTE;
+SELECT 'EMPLEADO' AS TABLA, COUNT(*) AS TOTAL FROM EMPLEADO;
+SELECT 'HOTEL' AS TABLA, COUNT(*) AS TOTAL FROM HOTEL;
+SELECT 'TRANSPORTE' AS TABLA, COUNT(*) AS TOTAL FROM TRANSPORTE;
+SELECT 'PAQUETE' AS TABLA, COUNT(*) AS TOTAL FROM PAQUETE;
+SELECT 'RESERVA' AS TABLA, COUNT(*) AS TOTAL FROM RESERVA;
+SELECT 'PAGO' AS TABLA, COUNT(*) AS TOTAL FROM PAGO;
+
+SELECT
+    r.id_reserva,
+    c.nombre || ' ' || c.apellido1 AS cliente,
+    e.nombre || ' ' || e.apellido1 AS empleado,
+    p.nombre_paquete,
+    r.fecha_viaje,
+    r.cantidad_personas,
+    r.total_pagar
+FROM reserva r
+INNER JOIN cliente c
+    ON r.id_cliente = c.id_cliente
+INNER JOIN empleado e
+    ON r.id_empleado = e.id_empleado
+INNER JOIN paquete p
+    ON r.id_paquete = p.id_paquete
+FETCH FIRST 10 ROWS ONLY;
+
+SELECT
+    d.pais,
+    d.ciudad,
+    COUNT(*) AS total_reservas
+FROM reserva r
+INNER JOIN paquete p
+    ON r.id_paquete = p.id_paquete
+INNER JOIN destino d
+    ON p.id_destino = d.id_destino
+GROUP BY d.pais, d.ciudad
+ORDER BY total_reservas DESC;
+
+SELECT
+    moneda,
+    COUNT(*) cantidad_pagos,
+    SUM(monto) total_recaudado
+FROM pago
+GROUP BY moneda;
+
+SELECT
+    id_reserva,
+    cantidad_personas,
+    total_pagar
+FROM reserva
+FETCH FIRST 10 ROWS ONLY;
+
+SELECT *
+FROM MV_VENTAS_DESTINO_MES
+FETCH FIRST 10 ROWS ONLY;
+
+-- Contrastar vs Vista materializada
+--Materialized
+EXPLAIN PLAN SET STATEMENT_ID = 'PRUEBA_MV' FOR
+
+    SELECT *
+    FROM MV_VENTAS_DESTINO_MES;
+    
+SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY('PLAN_TABLE','PRUEBA_MV'));
+
+--Query normal
+
+EXPLAIN PLAN SET STATEMENT_ID = 'PRUEBA_XPLAN3' FOR  
+    
+SELECT
+    d.pais,
+    d.ciudad,
+    TO_CHAR(r.fecha_reserva,'YYYY-MM') AS periodo,
+    COUNT(*) AS total_reservas,
+    SUM(r.cantidad_personas) AS personas,
+    SUM(r.total_pagar) AS ventas
+FROM reserva r
+   INNER JOIN paquete p
+    ON r.id_paquete = p.id_paquete
+INNER JOIN destino d
+    ON p.id_destino = d.id_destino
+GROUP BY
+   d.pais,
+   d.ciudad,
+TO_CHAR(r.fecha_reserva,'YYYY-MM')
+ORDER BY ventas DESC;
+
+SELECT * FROM TABLE (DBMS_XPLAN.DISPLAY('PLAN_TABLE','PRUEBA_XPLAN3'));
+
+-----------------------------
+--Persona 2
+--Seguridad, auditoría, respaldo y monitoreo
+-----------------------------
+/*Corresponde a:
+Roles
+Permisos
+Auditoría
+Seguridad
+Pruebas
+Monitoreo
+*/
+--------------------------------------------------------------------------------
+SELECT
+    username,
+    account_status,
+    profile
+FROM dba_users
+WHERE username IN
+(
+    'ADMINISTRADOR',
+    'SUPERVISOR',
+    'AGENTE_VIAJES'
+);
+
+
+SELECT
+    grantee,
+    granted_role
+FROM dba_role_privs
+WHERE grantee IN
+(
+    'ADMINISTRADOR',
+    'SUPERVISOR',
+    'AGENTE_VIAJES'
+);
+
+SELECT
+    TO_CHAR(event_timestamp,'DD/MM/YYYY HH24:MI:SS') fecha,
+    dbusername,
+    action_name,
+    unified_audit_policies
+FROM unified_audit_trail
+WHERE unified_audit_policies LIKE '%POL_AT%'
+ORDER BY event_timestamp DESC
+FETCH FIRST 20 ROWS ONLY;
+
+/*
+Esta consulta demuestra que la auditoría registra acciones reales realizadas por los usuarios.
+*/
+SELECT
+    tablespace_name,
+    status,
+    contents,
+    encrypted
+FROM user_tablespaces
+WHERE tablespace_name = 'DATA';
+
+
+SELECT
+    USER usuario,
+    SYS_CONTEXT('USERENV','NETWORK_PROTOCOL') protocolo,
+    SYS_CONTEXT('USERENV','AUTHENTICATION_METHOD') autenticacion
+FROM dual;
+
+SELECT
+    table_name,
+    num_rows
+FROM user_tables
+ORDER BY num_rows DESC;
+
+--
+SELECT
+    c.nombre || ' ' || c.apellido1 AS cliente,
+    e.nombre || ' ' || e.apellido1 AS agente,
+    p.nombre_paquete,
+    r.cantidad_personas,
+    r.total_pagar,
+    pa.monto,
+    pa.moneda
+FROM reserva r
+INNER JOIN cliente c
+    ON r.id_cliente = c.id_cliente
+INNER JOIN empleado e
+    ON r.id_empleado = e.id_empleado
+INNER JOIN paquete p
+    ON r.id_paquete = p.id_paquete
+INNER JOIN pago pa
+    ON pa.id_reserva = r.id_reserva
+ORDER BY r.id_reserva DESC
+FETCH FIRST 1 ROW ONLY;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+--------------------------------------------------------------------------------
+--INSERTS SI ES NECESARIO
+
+INSERT INTO ROL (
+    NOMBRE_ROL,
+    DESCRIPCION
+)
+VALUES (
+    'Agente de Viajes',
+    'Responsable de gestionar reservas'
+);
+
+INSERT INTO TELEFONO (
+    TELEFONO,
+    TIPO_TELEFONO
+)
+VALUES (
+    '8888-9999',
+    'Movil'
+);
+
+INSERT INTO EMPLEADO (
+    ID_TELEFONO,
+    ID_ROL,
+    NOMBRE,
+    APELLIDO1,
+    CORREO,
+    FECHA_CONTRATACION,
+    SALARIO
+)
+VALUES (
+    (SELECT MAX(ID_TELEFONO) FROM TELEFONO),
+    (SELECT MAX(ID_ROL) FROM ROL),
+    'Carlos',
+    'Ramirez',
+    'carlos@agenttours.com',
+    DATE '2025-01-01',
+    850000
+);
+
+INSERT INTO TELEFONO (
+    TELEFONO,
+    TIPO_TELEFONO
+)
+VALUES (
+    '8888-7777',
+    'Movil'
+);
+
+INSERT INTO CLIENTE (
+    ID_TELEFONO,
+    NOMBRE,
+    APELLIDO1,
+    CORREO,
+    PASAPORTE,
+    NACIONALIDAD,
+    DIRECCION
+)
+VALUES (
+    (SELECT MAX(ID_TELEFONO) FROM TELEFONO),
+    'Maria',
+    'Lopez',
+    'maria@email.com',
+    'CR123456',
+    'Costarricense',
+    'San Jose'
+);
+
+INSERT INTO DESTINO (
+    PAIS,
+    CIUDAD,
+    DESCRIPCION,
+    MONEDA,
+    IDIOMA
+)
+VALUES (
+    'Costa Rica',
+    'La Fortuna',
+    'Destino turistico de naturaleza',
+    'CRC',
+    'Español'
+);
+
+INSERT INTO HOTEL (
+    ID_DESTINO,
+    NOMBRE,
+    CATEGORIA,
+    DIRECCION,
+    TELEFONO,
+    CANTIDAD_HABITACIONES,
+    CAPACIDAD,
+    PRECIO
+)
+VALUES (
+    (SELECT MAX(ID_DESTINO) FROM DESTINO),
+    'Hotel Volcan',
+    5,
+    'La Fortuna Centro',
+    '2222-3333',
+    80,
+    250,
+    120000
+);
+
+INSERT INTO TRANSPORTE (
+    ID_TRANSPORTE,
+    NOMBRE,
+    TIPO_TRANSPORTE,
+    ORIGEN,
+    DESTINO,
+    FECHA_SALIDA,
+    FECHA_REGRESO,
+    CAPACIDAD_PERSONAS,
+    PRECIO
+)
+VALUES (
+    99999,
+    'Bus Turistico Premium',
+    'Terrestre',
+    'San Jose',
+    'La Fortuna',
+    DATE '2027-01-10',
+    DATE '2027-01-15',
+    40,
+    50000
+);
+
+INSERT INTO SEGURO (
+    NOMBRE,
+    COBERTURA,
+    MONTO_COBERTURA
+)
+VALUES (
+    'Seguro Gold',
+    'Accidentes y asistencia medica',
+    50000
+);
+
+INSERT INTO PAQUETE (
+    ID_DESTINO,
+    ID_TRANSPORTE,
+    NOMBRE_PAQUETE,
+    DESCRIPCION,
+    PRECIO,
+    DURACION_DIAS
+)
+VALUES (
+    (SELECT MAX(ID_DESTINO) FROM DESTINO),
+    99999,
+    'Aventura Fortuna',
+    'Paquete completo volcan y aguas termales',
+    150000,
+    5
+);
+
+INSERT INTO RESERVA (
+    ID_CLIENTE,
+    ID_EMPLEADO,
+    ID_PAQUETE,
+    ID_SEGURO,
+    FECHA_VIAJE,
+    CANTIDAD_PERSONAS,
+    ESTADO
+)
+VALUES (
+    (SELECT MAX(ID_CLIENTE) FROM CLIENTE),
+    (SELECT MAX(ID_EMPLEADO) FROM EMPLEADO),
+    (SELECT MAX(ID_PAQUETE) FROM PAQUETE),
+    (SELECT MAX(ID_SEGURO) FROM SEGURO),
+    DATE '2027-01-10',
+    2,
+    'CONFIRMADA'
+);
+
+INSERT INTO PAGO (
+    ID_RESERVA,
+    FECHA_PAGO,
+    MONTO,
+    METODO_PAGO,
+    ESTADO_PAGO
+)
+VALUES (
+    (SELECT MAX(ID_RESERVA) FROM RESERVA),
+    SYSDATE,
+    100000,
+    'TARJETA',
+    'COMPLETADO'
+);
